@@ -1,0 +1,36 @@
+controller:
+  hero_chassis_controller:
+    type: hero_chassis_controller/HeroChassisController
+    wheel_radius: 0.07625
+    wheel_base: 0.4
+    wheel_track: 0.4
+    max_effort: 5.0
+
+    left_front_pid:
+      p: 2.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 0.0
+      antiwindup: true
+    right_front_pid:
+      p: 2.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 0.0
+      antiwindup: true
+    left_back_pid:
+      p: 2.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 0.0
+      antiwindup: true
+    right_back_pid:
+      p: 2.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 0.0
+      antiwindup: true
+
+  joint_state_controller:
+    type: joint_state_controller/JointStateController
+    publish_rate: 50
