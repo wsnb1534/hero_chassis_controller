@@ -1,5 +1,4 @@
 #include "hero_chassis_controller/hero_chassis_controller.h"
-
 #include <algorithm>
 
 #include <pluginlib/class_list_macros.hpp>
