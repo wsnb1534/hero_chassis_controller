@@ -6,10 +6,12 @@
 #include <control_toolbox/pid.h>
 #include <controller_interface/controller.h>
 #include <geometry_msgs/Twist.h>
+#include <nav_msgs/Odometry.h>
 #include <hardware_interface/joint_command_interface.h>
 #include <realtime_tools/realtime_buffer.h>
 #include <realtime_tools/realtime_publisher.h>
 #include <std_msgs/Float64MultiArray.h>
+#include <cmath>
 
 namespace hero_chassis_controller {
 
@@ -21,7 +23,8 @@ class HeroChassisController
   void starting(const ros::Time& time) override;
   void update(const ros::Time& time, const ros::Duration& period) override;
   void stopping(const ros::Time& time) override;
-
+  void inverseKinematics(double vx, double vy, double wz, double w[4]) const;
+  void forwardKinematics(const double w[4] , double *vx, double *vy, double *wz) const;
  private:
   void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg);
 
@@ -34,6 +37,11 @@ class HeroChassisController
       target_velocity_pub_;
   std::unique_ptr<realtime_tools::RealtimePublisher<std_msgs::Float64MultiArray>>
       current_velocity_pub_;
+
+  std::unique_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
+  double odom_x_{0.0};       // 世界坐标系下的累计位置 (m)
+  double odom_y_{0.0};
+  double odom_theta_{0.0};   // 累计朝向 (rad)
 
   double wheel_radius_{0.07625};
   double wheel_base_{0.4};

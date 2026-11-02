@@ -27,6 +27,11 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
     joints_[i] = effort_joint_interface->getHandle(kJointNames[i]);
   }
 
+  odom_pub_.reset(new realtime_tools::RealtimePublisher<nav_msgs::Odometry>(    //初始化odom发布器
+      root_nh, "/odom", 50));
+  odom_pub_->msg_.header.frame_id = "odom";
+  odom_pub_->msg_.child_frame_id = "base_link";
+
   controller_nh.param("wheel_radius", wheel_radius_, wheel_radius_);
   controller_nh.param("wheel_base", wheel_base_, wheel_base_);
   controller_nh.param("wheel_track", wheel_track_, wheel_track_);
@@ -57,7 +62,9 @@ void HeroChassisController::cmdVelCallback(const geometry_msgs::Twist::ConstPtr&
   cmd_vel_buffer_.writeFromNonRT(*msg);
 }
 
-void HeroChassisController::starting(const ros::Time& /*time*/) {
+void HeroChassisController::starting(const ros::Time&) {
+  odom_x_ = odom_y_ = odom_theta_ = 0.0;
+
   for (int i = 0; i < 4; ++i) {
     pid_[i].reset();
     joints_[i].setCommand(0.);
@@ -66,18 +73,14 @@ void HeroChassisController::starting(const ros::Time& /*time*/) {
   cmd_vel_buffer_.writeFromNonRT(geometry_msgs::Twist());
 }
 
-void HeroChassisController::update(const ros::Time& /*time*/, const ros::Duration& period) {
+void HeroChassisController::update(const ros::Time& time, const ros::Duration& period) {
   const geometry_msgs::Twist* cmd = cmd_vel_buffer_.readFromRT();
 
-  const double k = (wheel_base_ + wheel_track_) / 2.;
-  const double vx = cmd->linear.x;
-  const double vy = cmd->linear.y;
-  const double wz = cmd->angular.z;
+  const double vx_cmd = cmd->linear.x;
+  const double vy_cmd = cmd->linear.y;
+  const double wz_cmd = cmd->angular.z;
 
-  target_velocity_[kFrontLeft] = (vx - vy - k * wz) / wheel_radius_;
-  target_velocity_[kFrontRight] = (vx + vy + k * wz) / wheel_radius_;
-  target_velocity_[kBackLeft] = (vx + vy - k * wz) / wheel_radius_;
-  target_velocity_[kBackRight] = (vx - vy + k * wz) / wheel_radius_;
+  inverseKinematics(vx_cmd, vy_cmd, wz_cmd, target_velocity_);   // 替代原来那 4 行
 
   double current_velocity[4];
   for (int i = 0; i < 4; ++i) {
@@ -86,6 +89,40 @@ void HeroChassisController::update(const ros::Time& /*time*/, const ros::Duratio
     double effort = pid_[i].computeCommand(error, period);
     effort = std::max(-max_effort_, std::min(max_effort_, effort));
     joints_[i].setCommand(effort);
+  }
+
+  double vx,vy,wz;
+  forwardKinematics(current_velocity,&vx,&vy,&wz);
+
+  const double dt=period.toSec();
+  const double cos=std::cos(odom_theta_);
+  const double sin=std::sin(odom_theta_);
+  odom_x_ +=(vx*cos - vy*sin)*dt;
+  odom_y_ +=(vx*sin + vy*cos)*dt;
+  odom_theta_ += wz*dt;
+
+  if(odom_pub_ && odom_pub_->trylock())
+  {
+    nav_msgs::Odometry& odom=odom_pub_->msg_;
+
+    odom.header.stamp =time;
+    odom.header.frame_id="odom";
+    odom.child_frame_id ="base_link";
+
+    odom.pose.pose.position.x=odom_x_;
+    odom.pose.pose.position.y=odom_y_;
+    odom.pose.pose.position.z=0.0;
+
+    odom.pose.pose.orientation.x=0.0;
+    odom.pose.pose.orientation.y=0.0;
+    odom.pose.pose.orientation.z=std::sin(odom_theta_ / 2.0);
+    odom.pose.pose.orientation.w=std::cos(odom_theta_ / 2.0);
+    
+    odom.twist.twist.linear.x=vx;
+    odom.twist.twist.linear.y=vy;
+    odom.twist.twist.angular.z=wz;
+
+    odom_pub_->unlockAndPublish();
   }
 
   if (target_velocity_pub_ && target_velocity_pub_->trylock()) {
@@ -104,14 +141,33 @@ void HeroChassisController::update(const ros::Time& /*time*/, const ros::Duratio
   }
 }
 
-void HeroChassisController::stopping(const ros::Time& /*time*/) {
+void HeroChassisController::stopping(const ros::Time&) {
   for (int i = 0; i < 4; ++i) {
     pid_[i].reset();
     joints_[i].setCommand(0.);
   }
 }
 
-}  // namespace hero_chassis_controller
+void HeroChassisController::forwardKinematics(const double w[4] , double *vx, double *vy, double *wz) const {
+  const double k = (wheel_base_ + wheel_track_) / 2.0;
+  const double r = wheel_radius_;
+
+  *vx = ( w[kFrontLeft] + w[kFrontRight] + w[kBackLeft] + w[kBackRight]) * r / 4.0;
+  *vy = (-w[kFrontLeft] + w[kFrontRight] + w[kBackLeft] - w[kBackRight]) * r / 4.0;
+  *wz = (-w[kFrontLeft] + w[kFrontRight] - w[kBackLeft] + w[kBackRight]) * r / (4.0 * k);
+}
+
+void HeroChassisController::inverseKinematics(double vx, double vy, double wz,
+                                              double w[4]) const {
+  const double k = (wheel_base_ + wheel_track_) / 2.0;
+  const double r = wheel_radius_;
+ 
+  w[kFrontLeft]  = (vx - vy - k * wz) / r;
+  w[kFrontRight] = (vx + vy + k * wz) / r;
+  w[kBackLeft]   = (vx + vy - k * wz) / r;
+  w[kBackRight]  = (vx - vy + k * wz) / r;
+}
+}
 
 PLUGINLIB_EXPORT_CLASS(hero_chassis_controller::HeroChassisController,
                        controller_interface::ControllerBase)
