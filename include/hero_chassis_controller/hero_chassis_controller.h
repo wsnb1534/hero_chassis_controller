@@ -12,6 +12,7 @@
 #include <realtime_tools/realtime_publisher.h>
 #include <std_msgs/Float64MultiArray.h>
 #include <cmath>
+#include <tf2_ros/transform_broadcaster.h>
 
 namespace hero_chassis_controller {
 
@@ -27,6 +28,9 @@ class HeroChassisController
   void forwardKinematics(const double w[4] , double *vx, double *vy, double *wz) const;
  private:
   void cmdVelCallback(const geometry_msgs::Twist::ConstPtr& msg);
+  void odom_update(const ros::Time& time,double vx,double vy,double wz);
+  void velocity_update(const double *current_velocity);
+  void tf_update(const ros::Time& time);
 
   hardware_interface::JointHandle joints_[4];
   control_toolbox::Pid pid_[4];
@@ -37,11 +41,14 @@ class HeroChassisController
       target_velocity_pub_;
   std::unique_ptr<realtime_tools::RealtimePublisher<std_msgs::Float64MultiArray>>
       current_velocity_pub_;
-
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   std::unique_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
   double odom_x_{0.0};       // 世界坐标系下的累计位置 (m)
   double odom_y_{0.0};
   double odom_theta_{0.0};   // 累计朝向 (rad)
+
+  double publish_accumulator_{0.0};
+  double publish_rate_{50}; 
 
   double wheel_radius_{0.07625};
   double wheel_base_{0.4};

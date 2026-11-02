@@ -17,6 +17,8 @@ find_package(catkin REQUIRED COMPONENTS
     geometry_msgs
     nav_msgs
     tf
+    tf2
+    tf2_ros
     )
 
 catkin_package(
@@ -31,6 +33,8 @@ catkin_package(
     geometry_msgs
     nav_msgs
     tf
+    tf2
+    tf2_ros
     )
 
 include_directories(

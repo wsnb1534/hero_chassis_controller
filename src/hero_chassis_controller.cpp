@@ -32,6 +32,8 @@ bool HeroChassisController::init(hardware_interface::EffortJointInterface* effor
   odom_pub_->msg_.header.frame_id = "odom";
   odom_pub_->msg_.child_frame_id = "base_link";
 
+  tf_broadcaster_.reset(new tf2_ros::TransformBroadcaster());
+
   controller_nh.param("wheel_radius", wheel_radius_, wheel_radius_);
   controller_nh.param("wheel_base", wheel_base_, wheel_base_);
   controller_nh.param("wheel_track", wheel_track_, wheel_track_);
@@ -64,6 +66,7 @@ void HeroChassisController::cmdVelCallback(const geometry_msgs::Twist::ConstPtr&
 
 void HeroChassisController::starting(const ros::Time&) {
   odom_x_ = odom_y_ = odom_theta_ = 0.0;
+  publish_accumulator_=0;
 
   for (int i = 0; i < 4; ++i) {
     pid_[i].reset();
@@ -99,45 +102,17 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
   const double sin=std::sin(odom_theta_);
   odom_x_ +=(vx*cos - vy*sin)*dt;
   odom_y_ +=(vx*sin + vy*cos)*dt;
-  odom_theta_ += wz*dt;
+  odom_theta_+=wz*dt;
+  odom_theta_ = std::atan2(std::sin(odom_theta_),std::cos(odom_theta_));
 
-  if(odom_pub_ && odom_pub_->trylock())
+  velocity_update(current_velocity);
+
+  publish_accumulator_ +=period.toSec();
+  if(publish_accumulator_ >= 1.0/publish_rate_)
   {
-    nav_msgs::Odometry& odom=odom_pub_->msg_;
-
-    odom.header.stamp =time;
-    odom.header.frame_id="odom";
-    odom.child_frame_id ="base_link";
-
-    odom.pose.pose.position.x=odom_x_;
-    odom.pose.pose.position.y=odom_y_;
-    odom.pose.pose.position.z=0.0;
-
-    odom.pose.pose.orientation.x=0.0;
-    odom.pose.pose.orientation.y=0.0;
-    odom.pose.pose.orientation.z=std::sin(odom_theta_ / 2.0);
-    odom.pose.pose.orientation.w=std::cos(odom_theta_ / 2.0);
-    
-    odom.twist.twist.linear.x=vx;
-    odom.twist.twist.linear.y=vy;
-    odom.twist.twist.angular.z=wz;
-
-    odom_pub_->unlockAndPublish();
-  }
-
-  if (target_velocity_pub_ && target_velocity_pub_->trylock()) {
-    target_velocity_pub_->msg_.data.resize(4);
-    for (int i = 0; i < 4; ++i) {
-      target_velocity_pub_->msg_.data[i] = target_velocity_[i];
-    }
-    target_velocity_pub_->unlockAndPublish();
-  }
-  if (current_velocity_pub_ && current_velocity_pub_->trylock()) {
-    current_velocity_pub_->msg_.data.resize(4);
-    for (int i = 0; i < 4; ++i) {
-      current_velocity_pub_->msg_.data[i] = current_velocity[i];
-    }
-    current_velocity_pub_->unlockAndPublish();
+    publish_accumulator_=0;
+    odom_update(time,vx,vy,wz);
+    tf_update(time);
   }
 }
 
@@ -151,23 +126,87 @@ void HeroChassisController::stopping(const ros::Time&) {
 void HeroChassisController::forwardKinematics(const double w[4] , double *vx, double *vy, double *wz) const {
   const double k = (wheel_base_ + wheel_track_) / 2.0;
   const double r = wheel_radius_;
-
+  
   *vx = ( w[kFrontLeft] + w[kFrontRight] + w[kBackLeft] + w[kBackRight]) * r / 4.0;
   *vy = (-w[kFrontLeft] + w[kFrontRight] + w[kBackLeft] - w[kBackRight]) * r / 4.0;
   *wz = (-w[kFrontLeft] + w[kFrontRight] - w[kBackLeft] + w[kBackRight]) * r / (4.0 * k);
 }
 
 void HeroChassisController::inverseKinematics(double vx, double vy, double wz,
-                                              double w[4]) const {
-  const double k = (wheel_base_ + wheel_track_) / 2.0;
-  const double r = wheel_radius_;
- 
-  w[kFrontLeft]  = (vx - vy - k * wz) / r;
-  w[kFrontRight] = (vx + vy + k * wz) / r;
-  w[kBackLeft]   = (vx + vy - k * wz) / r;
-  w[kBackRight]  = (vx - vy + k * wz) / r;
-}
+  double w[4]) const {
+    const double k = (wheel_base_ + wheel_track_) / 2.0;
+    const double r = wheel_radius_;
+    
+    w[kFrontLeft]  = (vx - vy - k * wz) / r;
+    w[kFrontRight] = (vx + vy + k * wz) / r;
+    w[kBackLeft]   = (vx + vy - k * wz) / r;
+    w[kBackRight]  = (vx - vy + k * wz) / r;
+  }
+  
+  void HeroChassisController::odom_update(const ros::Time& time,double vx,double vy,double wz)
+  {
+    if(odom_pub_ && odom_pub_->trylock())
+    {
+      nav_msgs::Odometry& odom=odom_pub_->msg_;
+      
+      odom.header.stamp =time;
+      odom.header.frame_id="odom";
+      odom.child_frame_id ="base_link";
+      
+      odom.pose.pose.position.x=odom_x_;
+      odom.pose.pose.position.y=odom_y_;
+      odom.pose.pose.position.z=0.0;
+      
+      odom.pose.pose.orientation.x=0.0;
+      odom.pose.pose.orientation.y=0.0;
+      odom.pose.pose.orientation.z=std::sin(odom_theta_ / 2.0);
+      odom.pose.pose.orientation.w=std::cos(odom_theta_ / 2.0);
+      
+      odom.twist.twist.linear.x=vx;
+      odom.twist.twist.linear.y=vy;
+      odom.twist.twist.angular.z=wz;
+      
+      odom_pub_->unlockAndPublish();
+    }
+  }
+  void HeroChassisController::velocity_update(const double *current_velocity)
+  {
+    if (target_velocity_pub_ && target_velocity_pub_->trylock()) {
+      target_velocity_pub_->msg_.data.resize(4);
+      for (int i = 0; i < 4; ++i) {
+        target_velocity_pub_->msg_.data[i] = target_velocity_[i];
+      }
+      target_velocity_pub_->unlockAndPublish();
+    }
+    if (current_velocity_pub_ && current_velocity_pub_->trylock()) {
+      current_velocity_pub_->msg_.data.resize(4);
+      for (int i = 0; i < 4; ++i) {
+        current_velocity_pub_->msg_.data[i] = current_velocity[i];
+      }
+      current_velocity_pub_->unlockAndPublish();
+    }
+  }
+
+  void HeroChassisController::tf_update(const ros::Time& time)
+  {
+    geometry_msgs::TransformStamped tf_msgs;
+    tf_msgs.header.stamp =time;
+    tf_msgs.header.frame_id ="odom";
+    tf_msgs.child_frame_id ="base_link";
+
+    tf_msgs.transform.translation.x=odom_x_;
+    tf_msgs.transform.translation.y=odom_y_;
+    tf_msgs.transform.translation.z=0.0;
+
+    tf_msgs.transform.rotation.x=0.0;
+    tf_msgs.transform.rotation.y=0.0;
+    tf_msgs.transform.rotation.z=std::sin(odom_theta_/2.0);
+    tf_msgs.transform.rotation.w=std::cos(odom_theta_/2.0);
+
+    tf_broadcaster_->sendTransform(tf_msgs);
+  }
 }
 
 PLUGINLIB_EXPORT_CLASS(hero_chassis_controller::HeroChassisController,
-                       controller_interface::ControllerBase)
+  controller_interface::ControllerBase)
+  
