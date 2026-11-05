@@ -3,7 +3,7 @@ controller:
     type: hero_chassis_controller/HeroChassisController
     velocity_frame: base_link   #默认底板坐标系
     # velocity_frame: odom   #全局坐标系
-    wheel_radius: 0.07625
+    wheel_radius: 0.0762
     wheel_base: 0.4
     wheel_track: 0.4
     max_effort: 5.0
