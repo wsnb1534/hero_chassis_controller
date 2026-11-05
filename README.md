@@ -165,4 +165,3 @@ CLion 中使用 **Attach to process** 附加到 `gzserver` 即可下断点调试
 - 里程计仅由轮速积分得到，未融合 IMU，长时间运行会有累计漂移
 - 发布频率默认 50 Hz，暂未从配置文件读取
 - 坐标系名称 `odom` / `base_link` 目前为固定值
-- 未提供 `dynamic_reconfigure` 接口，PID 参数修改后需重新加载控制器生效
