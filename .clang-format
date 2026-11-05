@@ -1,0 +1,9 @@
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++14
+ColumnLimit: 120
+BreakBeforeBraces: Allman
+Cpp11BracedListStyle: false
+IndentWidth: 2
+ContinuationIndentWidth: 4
+SortIncludes: false
