@@ -133,7 +133,7 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
     catch (const tf2::TransformException& ex)
     {
       vx = vy = wz = 0;  // 没接收到就不动
-      ROS_WARN_THROTTLE(1.0, "hero_chassis_controller: tf转换失败: %s", ex.what());
+      // ROS_WARN_THROTTLE(1.0, "hero_chassis_controller: tf转换失败: %s", ex.what());
     }
   }
 

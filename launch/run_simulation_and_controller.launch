@@ -11,6 +11,6 @@
         respawn="false" output="screen"
         args="controller/hero_chassis_controller controller/joint_state_controller"/>
 
-  <node pkg="robor_state_publisher" type="robor_state_publisher" 
-  name="robor_state_publisher" output="screen" />
+  <node pkg="robot_state_publisher" type="robot_state_publisher" 
+  name="robot_state_publisher" output="screen" />
 </launch>
