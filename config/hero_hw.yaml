@@ -1,0 +1,39 @@
+# 实车硬件配置：由 rm_hw 读取，参数加载到 /rm_hw 命名空间。
+# 仿真不需要本文件（仿真走 gazebo 的 rm_robot_hw_sim 插件）。
+
+rm_hw:
+  # CAN 总线名。USB-CAN 建立接口后通常是 can0；
+  # 无硬件自测时可用 run_real_robot.launch 的 can_bus:=vcan0 覆盖。
+  bus:
+    - can0
+
+  # 硬件控制循环频率（Hz）。RmRobotHWLoop 按此频率执行 read -> controller update -> write。
+  loop_frequency: 1000
+  cycle_time_error_threshold: 0.001
+  # 实时线程优先级。RmRobotHWLoop 强制读取该参数，缺失会直接抛异常退出。
+  # 容器内通常没有实时权限，填 50 只会在启动时打印一次警告，不影响运行。
+  thread_priority: 50
+
+  actuators:
+    # 键名必须与 URDF transmission 中的 actuator name 完全一致：
+    # rm_description/urdf/common/mecanum_wheel.urdf.xacro 中为 ${prefix}_wheel_motor
+    left_front_wheel_motor:
+      bus: can0
+      id: 0x201            # C620 反馈帧 ID，对应电机 ID = 1
+      type: rm_3508
+      lp_cutoff_frequency: 50
+    right_front_wheel_motor:
+      bus: can0
+      id: 0x202            # 电机 ID = 2
+      type: rm_3508
+      lp_cutoff_frequency: 50
+    left_back_wheel_motor:
+      bus: can0
+      id: 0x203            # 电机 ID = 3
+      type: rm_3508
+      lp_cutoff_frequency: 50
+    right_back_wheel_motor:
+      bus: can0
+      id: 0x204            # 电机 ID = 4
+      type: rm_3508
+      lp_cutoff_frequency: 50

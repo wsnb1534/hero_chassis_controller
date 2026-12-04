@@ -23,7 +23,15 @@
     <depend>tf2</depend>
     <depend>tf2_ros</depend>
     <depend>tf2_geometry_msgs</depend>
-    
+
+    <!-- 仅实车 launch 运行时需要；控制器本身不链接这些包 -->
+    <exec_depend>rm_hw</exec_depend>
+    <exec_depend>rm_description</exec_depend>
+    <exec_depend>controller_manager</exec_depend>
+    <exec_depend>joint_state_controller</exec_depend>
+    <exec_depend>robot_state_publisher</exec_depend>
+    <exec_depend>xacro</exec_depend>
+
     <export>
         <controller_interface plugin="${prefix}/hero_chassis_controller_plugins.xml"/>
     </export>

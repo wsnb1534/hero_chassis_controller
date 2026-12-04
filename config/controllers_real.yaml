@@ -1,0 +1,46 @@
+# 实车控制器参数。
+# 与仿真用的 controllers.yaml 分开，避免在实车上调 PID 时改坏仿真参数。
+# wheel_base / wheel_track 取自 rm_description 的 hero/chassis.urdf.xacro。
+controller:
+  hero_chassis_controller:
+    type: hero_chassis_controller/HeroChassisController
+    velocity_frame: base_link   # base_link: 底盘坐标系模式；odom: 全局坐标系模式
+    wheel_radius: 0.07625       # 与 rm_description 中 mecanum_wheel 的 wheel_radius 一致
+    wheel_base: 0.404
+    wheel_track: 0.392
+    max_effort: 3.0             # 关节侧力矩限幅(N*m)；电机侧约 3.0/19.2032 ≈ 0.156 N*m
+    cmd_vel_timeout: 0.5        # 超过 0.5s 没有 /cmd_vel 就停车
+    # max_linear_acceleration: 1.0
+    # max_angular_acceleration: 2.0
+
+    # 下面是保守的初始值，实车必须用 rqt_reconfigure 重新调：
+    #   rosrun rqt_reconfigure rqt_reconfigure
+    # 修改后把最终参数写回本文件（动态参数只在控制器加载期间生效）。
+    left_front_pid:
+      p: 1.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 2.0
+      antiwindup: true
+    right_front_pid:
+      p: 1.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 2.0
+      antiwindup: true
+    left_back_pid:
+      p: 1.0
+      i: 0.0
+      d: 0.0
+      i_clamp: 2.0
+      antiwindup: true
+    right_back_pid:
+      p: 1.0
+      i: 1.0
+      d: 0.0
+      i_clamp: 0.7
+      antiwindup: true
+
+  joint_state_controller:
+    type: joint_state_controller/JointStateController
+    publish_rate: 100

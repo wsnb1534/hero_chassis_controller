@@ -1,6 +1,7 @@
 // Copyright 2026 wsnb
 #include "hero_chassis_controller/hero_chassis_controller.h"
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <pluginlib/class_list_macros.hpp>
 
@@ -166,6 +167,10 @@ void HeroChassisController::update(const ros::Time& time, const ros::Duration& p
   for (int i = 0; i < 4; ++i)
   {
     current_velocity[i] = joints_[i].getVelocity();
+    if (std::fabs(target_velocity_[i]) < 1e-6)
+    {
+      pid_[i].reset();   // 指令为零：清积分，避免停车残余力矩
+    }
     const double error = target_velocity_[i] - current_velocity[i];
     double effort = pid_[i].computeCommand(error, period);
     effort = std::max(-max_effort_, std::min(max_effort_, effort));

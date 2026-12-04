@@ -1,0 +1,40 @@
+<launch>
+  <!-- 实车启动：rm_hw 硬件接口 + hero_chassis_controller
+       用法：
+         roslaunch hero_chassis_controller run_real_robot.launch            # can0
+         roslaunch hero_chassis_controller run_real_robot.launch can_bus:=vcan0  # 无硬件自测
+  -->
+  <arg name="can_bus" default="can0" doc="CAN 接口名，无硬件自测时用 vcan0"/>
+
+  <!-- 实车描述：use_simulation:=false 时不加载 Gazebo 插件，但保留 4 个 wheel transmission。
+       只加载底盘（load_gimbal/load_shooter:=false），与本次考核范围一致。 -->
+  <param name="robot_description"
+         command="$(find xacro)/xacro $(find rm_description)/urdf/hero/hero.urdf.xacro
+                  load_chassis:=true load_gimbal:=false load_shooter:=false
+                  use_simulation:=false roller_type:=none"/>
+
+  <!-- rm_hw 自带的执行器系数表：反馈/指令的原始值 <-> 位置、速度、力矩 -->
+  <rosparam file="$(find rm_hw)/config/actuator_coefficient.yaml" command="load" ns="rm_hw"/>
+
+  <!-- 总线与四个 M3508 的配置 -->
+  <rosparam file="$(find hero_chassis_controller)/config/hero_hw.yaml" command="load"/>
+  <!-- 允许用 launch 参数覆盖总线名（四个 actuator 的 bus 也要一起改） -->
+  <rosparam param="rm_hw/bus" subst_value="true">[$(arg can_bus)]</rosparam>
+  <rosparam param="rm_hw/actuators/left_front_wheel_motor/bus" subst_value="true">$(arg can_bus)</rosparam>
+  <rosparam param="rm_hw/actuators/right_front_wheel_motor/bus" subst_value="true">$(arg can_bus)</rosparam>
+  <rosparam param="rm_hw/actuators/left_back_wheel_motor/bus" subst_value="true">$(arg can_bus)</rosparam>
+  <rosparam param="rm_hw/actuators/right_back_wheel_motor/bus" subst_value="true">$(arg can_bus)</rosparam>
+
+  <!-- 硬件接口：内部创建 controller_manager，同时在 /actuator_states 发布电机原始状态 -->
+  <node name="rm_hw" pkg="rm_hw" type="rm_hw" output="screen" respawn="false"/>
+
+  <!-- 控制器参数（实车单独一套 PID） -->
+  <rosparam file="$(find hero_chassis_controller)/config/controllers_real.yaml" command="load"/>
+
+  <node name="controller_spawner" pkg="controller_manager" type="spawner"
+        respawn="false" output="screen"
+        args="controller/hero_chassis_controller controller/joint_state_controller"/>
+
+  <node pkg="robot_state_publisher" type="robot_state_publisher"
+        name="robot_state_publisher" output="screen"/>
+</launch>

@@ -63,7 +63,7 @@ install(DIRECTORY include/${PROJECT_NAME}/
     FILES_MATCHING PATTERN "*.h"
     )
 
-install(DIRECTORY config launch
+install(DIRECTORY config launch doc scripts
     DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
     )
 

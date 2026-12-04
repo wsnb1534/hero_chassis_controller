@@ -168,3 +168,7 @@ Temporary Items
 .apdisk
 
 # End of https://www.gitignore.io/api/c++,linux,macos,clion
+
+### Python ###
+__pycache__/
+*.pyc
